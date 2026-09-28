@@ -1,0 +1,26 @@
+# Dependencies and builds
+node_modules/
+.next/
+*.tsbuildinfo
+coverage/
+playwright-report/
+test-results/
+
+# Environment and local data
+.env
+.env.local
+.env.production
+.dev.vars
+!.env.example
+uploads/
+.prisma-seed/
+.npm-cache/
+.open-next/
+.wrangler/
+.xdg-config/
+cloudflare-env.d.ts
+work/
+
+# Platform files
+.DS_Store
+*.log

@@ -1,0 +1,723 @@
+generator client {
+  provider   = "prisma-client-js"
+  engineType = "client"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  STUDENT
+  VERIFICATION_OFFICER
+  SUPERVISOR
+  MINISTRY_POLICY_ADMIN
+}
+
+enum SchemeVersionStatus {
+  DRAFT
+  UNDER_REVIEW
+  AUTHORISED
+  PUBLISHED
+  RETIRED
+}
+
+enum PolicyApprovalAction {
+  SUBMITTED_FOR_REVIEW
+  AUTHORISED
+  PUBLISHED
+}
+
+enum RuleOperator {
+  EQUALS
+  NOT_EQUALS
+  LESS_THAN_OR_EQUAL
+  GREATER_THAN_OR_EQUAL
+  IN
+  EXISTS
+}
+
+enum ApplicationStatus {
+  DRAFT
+  SUBMITTED
+  ASSIGNED
+  UNDER_VERIFICATION
+  DEFICIENCY_RAISED
+  RESUBMITTED
+  UNDER_REVIEW
+  RECOMMENDED
+  SELECTED
+  WAITLISTED
+  REJECTED
+  PAYMENT_PROCESSING
+  ACTIVE_FELLOWSHIP
+  RENEWAL_DUE
+  CLOSED
+}
+
+enum DocumentStatus {
+  UPLOADED
+  PROCESSING
+  VERIFIED
+  DEFICIENT
+  REJECTED
+  EXPIRED
+}
+
+enum VerificationOutcome {
+  PENDING
+  VERIFIED
+  FLAGGED
+  DISMISSED
+  REJECTED
+}
+
+enum DocumentFlagStatus {
+  PENDING
+  ACCEPTED
+  DISMISSED
+  RESOLVED
+}
+
+enum DeficiencyStatus {
+  OPEN
+  RESPONDED
+  RESOLVED
+  EXPIRED
+  CANCELLED
+}
+
+enum AssignmentStage {
+  DOCUMENT_VERIFICATION
+  SENIOR_REVIEW
+  SELECTION_REVIEW
+  RENEWAL_REVIEW
+  GRIEVANCE_REVIEW
+}
+
+enum AssignmentStatus {
+  ACTIVE
+  REASSIGNED
+  COMPLETED
+  CANCELLED
+}
+
+enum AssignmentExceptionType {
+  NO_ELIGIBLE_OFFICER
+  SLA_OVERDUE
+  ESCALATION
+}
+
+enum AssignmentExceptionStatus {
+  OPEN
+  RESOLVED
+}
+
+enum NotificationChannel {
+  IN_APP
+  EMAIL
+  SMS
+}
+
+enum NotificationStatus {
+  QUEUED
+  SENT
+  DELIVERED
+  READ
+  FAILED
+}
+
+enum SelectionOutcome {
+  SELECTED
+  WAITLISTED
+  REJECTED
+}
+
+enum SelectionFieldType {
+  TEXT
+  NUMBER
+  BOOLEAN
+  CHOICE
+}
+
+enum PaymentStatus {
+  INITIATED
+  PROCESSING
+  PAID
+  FAILED
+  ON_HOLD
+}
+
+enum ProgressReportStatus {
+  DRAFT
+  SUBMITTED
+  APPROVED
+  CHANGES_REQUESTED
+  REJECTED
+}
+
+enum GrievanceStatus {
+  OPEN
+  IN_REVIEW
+  RESPONDED
+  RESOLVED
+  CLOSED
+}
+
+model User {
+  id                      String                       @id @default(uuid()) @db.Uuid
+  email                   String                       @unique @db.Citext
+  passwordHash            String
+  role                    Role
+  firstName               String
+  lastName                String
+  phone                   String?                      @unique
+  state                   String?
+  district                String?
+  isActive                Boolean                      @default(true)
+  deletedAt               DateTime?
+  createdAt               DateTime                     @default(now())
+  updatedAt               DateTime                     @updatedAt
+  studentProfile          StudentProfile?
+  publishedSchemeVersions SchemeVersion[]              @relation("SchemeVersionPublisher")
+  policyApprovalActions   SchemeVersionApproval[]      @relation("SchemeVersionApprover")
+  assignments             OfficerAssignment[]          @relation("AssignedOfficer")
+  assignmentsCreated      OfficerAssignment[]          @relation("AssignmentCreatedBy")
+  availabilities          OfficerAvailability[]
+  verifiedDocuments       DocumentVerificationResult[] @relation("DocumentVerifier")
+  deficienciesCreated     DeficiencyRequest[]          @relation("DeficiencyCreatedBy")
+  statusChanges           ApplicationStatusHistory[]   @relation("StatusChangedBy")
+  notifications           Notification[]               @relation("NotificationRecipient")
+  auditEvents             AuditLog[]                   @relation("AuditActor")
+  selectionDecisions      SelectionDecision[]          @relation("SelectionDecidedBy")
+  reviewedProgressReports RenewalProgressReport[]      @relation("ProgressReportReviewer")
+  grievancesAssigned      GrievanceTicket[]            @relation("GrievanceAssignee")
+  passwordResetTokens     PasswordResetToken[]
+  reviewedDocumentFlags   DocumentReviewFlag[]         @relation("DocumentFlagReviewer")
+  conflictDeclarations    ConflictOfInterest[]         @relation("ConflictOfficer")
+  resolvedExceptions      AssignmentException[]        @relation("ExceptionResolvedBy")
+
+  @@index([role, state, isActive])
+  @@index([deletedAt])
+}
+
+model PasswordResetToken {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @db.Uuid
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, expiresAt])
+}
+
+model StudentProfile {
+  id                  String        @id @default(uuid()) @db.Uuid
+  userId              String        @unique @db.Uuid
+  dateOfBirth         DateTime?
+  gender              String?
+  tribalCommunity     String?
+  stCertificateNumber String?
+  annualFamilyIncome  Decimal?      @db.Decimal(12, 2)
+  preferredLanguage   String        @default("en")
+  addressLine1        String?
+  addressLine2        String?
+  city                String?
+  state               String
+  district            String?
+  postalCode          String?
+  consentAt           DateTime?
+  createdAt           DateTime      @default(now())
+  updatedAt           DateTime      @updatedAt
+  user                User          @relation(fields: [userId], references: [id], onDelete: Restrict)
+  applications        Application[]
+
+  @@index([state, district])
+}
+
+model ScholarshipScheme {
+  id           String          @id @default(uuid()) @db.Uuid
+  code         String          @unique
+  title        String
+  shortTitle   String?
+  description  String
+  category     String
+  isActive     Boolean         @default(true)
+  archivedAt   DateTime?
+  createdAt    DateTime        @default(now())
+  updatedAt    DateTime        @updatedAt
+  versions     SchemeVersion[]
+  applications Application[]
+
+  @@index([isActive, archivedAt])
+}
+
+model SchemeVersion {
+  id                 String                  @id @default(uuid()) @db.Uuid
+  schemeId           String                  @db.Uuid
+  version            Int
+  status             SchemeVersionStatus     @default(DRAFT)
+  policyReference    String?
+  effectiveFrom      DateTime?
+  effectiveTo        DateTime?
+  applicationOpenAt  DateTime?
+  applicationCloseAt DateTime?
+  changeSummary      String?
+  approvedAt         DateTime?
+  publishedAt        DateTime?
+  createdById        String                  @db.Uuid
+  createdAt          DateTime                @default(now())
+  updatedAt          DateTime                @updatedAt
+  scheme             ScholarshipScheme       @relation(fields: [schemeId], references: [id], onDelete: Restrict)
+  createdBy          User                    @relation("SchemeVersionPublisher", fields: [createdById], references: [id], onDelete: Restrict)
+  eligibilityRules   EligibilityRule[]
+  requiredDocuments  RequiredDocument[]
+  workflowStages     SchemeWorkflowStage[]
+  approvals          SchemeVersionApproval[]
+  selectionFields    SelectionField[]
+  applications       Application[]
+
+  @@unique([schemeId, version])
+  @@index([schemeId, status, effectiveFrom])
+  @@index([applicationOpenAt, applicationCloseAt])
+}
+
+model SelectionField {
+  id              String             @id @default(uuid()) @db.Uuid
+  schemeVersionId String             @db.Uuid
+  fieldKey        String
+  label           String
+  type            SelectionFieldType @default(TEXT)
+  isRequired      Boolean            @default(false)
+  options         Json               @default("[]")
+  displayOrder    Int                @default(0)
+  createdAt       DateTime           @default(now())
+  updatedAt       DateTime           @updatedAt
+  schemeVersion   SchemeVersion      @relation(fields: [schemeVersionId], references: [id], onDelete: Cascade)
+
+  @@unique([schemeVersionId, fieldKey])
+  @@index([schemeVersionId, displayOrder])
+}
+
+model SchemeWorkflowStage {
+  id              String          @id @default(uuid()) @db.Uuid
+  schemeVersionId String          @db.Uuid
+  stage           AssignmentStage
+  label           String
+  slaHours        Int             @default(72)
+  displayOrder    Int             @default(0)
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+  schemeVersion   SchemeVersion   @relation(fields: [schemeVersionId], references: [id], onDelete: Cascade)
+
+  @@unique([schemeVersionId, stage])
+  @@index([schemeVersionId, displayOrder])
+}
+
+model SchemeVersionApproval {
+  id              String               @id @default(uuid()) @db.Uuid
+  schemeVersionId String               @db.Uuid
+  action          PolicyApprovalAction
+  actionedById    String               @db.Uuid
+  notes           String?
+  createdAt       DateTime             @default(now())
+  schemeVersion   SchemeVersion        @relation(fields: [schemeVersionId], references: [id], onDelete: Cascade)
+  actionedBy      User                 @relation("SchemeVersionApprover", fields: [actionedById], references: [id], onDelete: Restrict)
+
+  @@index([schemeVersionId, action, createdAt])
+  @@index([actionedById, createdAt])
+}
+
+model EligibilityRule {
+  id              String        @id @default(uuid()) @db.Uuid
+  schemeVersionId String        @db.Uuid
+  ruleKey         String
+  label           String
+  operator        RuleOperator
+  value           Json
+  errorMessage    String
+  isMandatory     Boolean       @default(true)
+  displayOrder    Int           @default(0)
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+  schemeVersion   SchemeVersion @relation(fields: [schemeVersionId], references: [id], onDelete: Cascade)
+
+  @@unique([schemeVersionId, ruleKey])
+  @@index([schemeVersionId, displayOrder])
+}
+
+model RequiredDocument {
+  id                String             @id @default(uuid()) @db.Uuid
+  schemeVersionId   String             @db.Uuid
+  code              String
+  name              String
+  description       String?
+  isMandatory       Boolean            @default(true)
+  maximumAgeDays    Int?
+  acceptedMimeTypes String[]
+  displayOrder      Int                @default(0)
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
+  schemeVersion     SchemeVersion      @relation(fields: [schemeVersionId], references: [id], onDelete: Cascade)
+  uploadedDocuments UploadedDocument[]
+
+  @@unique([schemeVersionId, code])
+  @@index([schemeVersionId, displayOrder])
+}
+
+model Institution {
+  id           String        @id @default(uuid()) @db.Uuid
+  externalCode String?       @unique
+  name         String
+  type         String
+  country      String        @default("India")
+  state        String?
+  city         String?
+  isApproved   Boolean       @default(false)
+  approvedFrom DateTime?
+  approvedTo   DateTime?
+  archivedAt   DateTime?
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+  applications Application[]
+
+  @@index([country, state, isApproved])
+  @@index([name])
+}
+
+model Application {
+  id                      String                     @id @default(uuid()) @db.Uuid
+  applicationNumber       String                     @unique
+  studentId               String                     @db.Uuid
+  schemeId                String                     @db.Uuid
+  schemeVersionId         String                     @db.Uuid
+  institutionId           String?                    @db.Uuid
+  status                  ApplicationStatus          @default(DRAFT)
+  submittedAt             DateTime?
+  currentStage            AssignmentStage?           @default(DOCUMENT_VERIFICATION)
+  formData                Json                       @default("{}")
+  eligibilitySnapshot     Json                       @default("{}")
+  submittedPolicySnapshot Json                       @default("{}")
+  archivedAt              DateTime?
+  createdAt               DateTime                   @default(now())
+  updatedAt               DateTime                   @updatedAt
+  student                 StudentProfile             @relation(fields: [studentId], references: [id], onDelete: Restrict)
+  scheme                  ScholarshipScheme          @relation(fields: [schemeId], references: [id], onDelete: Restrict)
+  schemeVersion           SchemeVersion              @relation(fields: [schemeVersionId], references: [id], onDelete: Restrict)
+  institution             Institution?               @relation(fields: [institutionId], references: [id], onDelete: SetNull)
+  statusHistory           ApplicationStatusHistory[]
+  uploadedDocuments       UploadedDocument[]
+  documentReviewFlags     DocumentReviewFlag[]
+  deficiencies            DeficiencyRequest[]
+  assignments             OfficerAssignment[]
+  notifications           Notification[]
+  auditEvents             AuditLog[]
+  selectionDecision       SelectionDecision?
+  payments                PaymentRecord[]
+  progressReports         RenewalProgressReport[]
+  grievanceTickets        GrievanceTicket[]
+  conflicts               ConflictOfInterest[]
+  assignmentExceptions    AssignmentException[]
+
+  @@index([studentId, status, createdAt])
+  @@index([schemeId, schemeVersionId, status])
+  @@index([status, currentStage, submittedAt])
+  @@index([institutionId])
+}
+
+model ApplicationStatusHistory {
+  id            String             @id @default(uuid()) @db.Uuid
+  applicationId String             @db.Uuid
+  fromStatus    ApplicationStatus?
+  toStatus      ApplicationStatus
+  reason        String?
+  changedById   String?            @db.Uuid
+  metadata      Json               @default("{}")
+  createdAt     DateTime           @default(now())
+  application   Application        @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  changedBy     User?              @relation("StatusChangedBy", fields: [changedById], references: [id], onDelete: SetNull)
+
+  @@index([applicationId, createdAt])
+}
+
+model UploadedDocument {
+  id                  String                       @id @default(uuid()) @db.Uuid
+  applicationId       String                       @db.Uuid
+  requiredDocumentId  String?                      @db.Uuid
+  documentType        String
+  originalFileName    String
+  storageKey          String                       @unique
+  contentType         String
+  sizeBytes           Int
+  checksum            String
+  status              DocumentStatus               @default(UPLOADED)
+  issuedAt            DateTime?
+  expiresAt           DateTime?
+  uploadedAt          DateTime                     @default(now())
+  archivedAt          DateTime?
+  application         Application                  @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  requiredDocument    RequiredDocument?            @relation(fields: [requiredDocumentId], references: [id], onDelete: SetNull)
+  verificationResults DocumentVerificationResult[]
+  reviewFlags         DocumentReviewFlag[]
+
+  @@index([applicationId, status])
+  @@index([checksum])
+}
+
+model DocumentVerificationResult {
+  id                 String               @id @default(uuid()) @db.Uuid
+  uploadedDocumentId String               @db.Uuid
+  verifierId         String?              @db.Uuid
+  outcome            VerificationOutcome  @default(PENDING)
+  confidence         Decimal?             @db.Decimal(5, 4)
+  extractedData      Json                 @default("{}")
+  issues             Json                 @default("[]")
+  reviewerNotes      String?
+  reviewedAt         DateTime?
+  createdAt          DateTime             @default(now())
+  updatedAt          DateTime             @updatedAt
+  uploadedDocument   UploadedDocument     @relation(fields: [uploadedDocumentId], references: [id], onDelete: Cascade)
+  verifier           User?                @relation("DocumentVerifier", fields: [verifierId], references: [id], onDelete: SetNull)
+  reviewFlags        DocumentReviewFlag[]
+
+  @@index([uploadedDocumentId, outcome])
+  @@index([verifierId, reviewedAt])
+}
+
+model DocumentReviewFlag {
+  id                   String                      @id @default(uuid()) @db.Uuid
+  applicationId        String                      @db.Uuid
+  uploadedDocumentId   String?                     @db.Uuid
+  verificationResultId String?                     @db.Uuid
+  fingerprint          String
+  code                 String
+  field                String?
+  severity             String                      @default("MEDIUM")
+  message              String
+  evidence             Json                        @default("{}")
+  status               DocumentFlagStatus          @default(PENDING)
+  reviewedById         String?                     @db.Uuid
+  reviewerNote         String?
+  reviewedAt           DateTime?
+  createdAt            DateTime                    @default(now())
+  updatedAt            DateTime                    @updatedAt
+  application          Application                 @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  uploadedDocument     UploadedDocument?           @relation(fields: [uploadedDocumentId], references: [id], onDelete: Cascade)
+  verificationResult   DocumentVerificationResult? @relation(fields: [verificationResultId], references: [id], onDelete: SetNull)
+  reviewedBy           User?                       @relation("DocumentFlagReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+
+  @@unique([applicationId, fingerprint])
+  @@index([applicationId, status, severity])
+  @@index([uploadedDocumentId, status])
+}
+
+model DeficiencyRequest {
+  id            String           @id @default(uuid()) @db.Uuid
+  applicationId String           @db.Uuid
+  createdById   String?          @db.Uuid
+  title         String
+  message       String
+  responseText  String?
+  status        DeficiencyStatus @default(OPEN)
+  dueAt         DateTime?
+  respondedAt   DateTime?
+  resolvedAt    DateTime?
+  createdAt     DateTime         @default(now())
+  updatedAt     DateTime         @updatedAt
+  application   Application      @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  createdBy     User?            @relation("DeficiencyCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@index([applicationId, status, dueAt])
+}
+
+model OfficerAssignment {
+  id            String                @id @default(uuid()) @db.Uuid
+  applicationId String                @db.Uuid
+  officerId     String                @db.Uuid
+  assignedById  String?               @db.Uuid
+  stage         AssignmentStage
+  status        AssignmentStatus      @default(ACTIVE)
+  reason        String?
+  assignedAt    DateTime              @default(now())
+  dueAt         DateTime?
+  completedAt   DateTime?
+  application   Application           @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  officer       User                  @relation("AssignedOfficer", fields: [officerId], references: [id], onDelete: Restrict)
+  assignedBy    User?                 @relation("AssignmentCreatedBy", fields: [assignedById], references: [id], onDelete: SetNull)
+  exceptions    AssignmentException[]
+
+  @@index([officerId, status, stage, dueAt])
+  @@index([applicationId, stage, status])
+}
+
+model OfficerAvailability {
+  id          String           @id @default(uuid()) @db.Uuid
+  officerId   String           @db.Uuid
+  state       String?
+  district    String?
+  schemeCode  String?
+  stage       AssignmentStage?
+  capacity    Int              @default(50)
+  isAvailable Boolean          @default(true)
+  leaveFrom   DateTime?
+  leaveTo     DateTime?
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+  officer     User             @relation(fields: [officerId], references: [id], onDelete: Cascade)
+
+  @@index([officerId, isAvailable])
+  @@index([state, schemeCode, stage, isAvailable])
+}
+
+model ConflictOfInterest {
+  id            String      @id @default(uuid()) @db.Uuid
+  officerId     String      @db.Uuid
+  applicationId String      @db.Uuid
+  reason        String
+  isActive      Boolean     @default(true)
+  declaredAt    DateTime    @default(now())
+  resolvedAt    DateTime?
+  officer       User        @relation("ConflictOfficer", fields: [officerId], references: [id], onDelete: Restrict)
+  application   Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+
+  @@unique([officerId, applicationId])
+  @@index([applicationId, isActive])
+  @@index([officerId, isActive])
+}
+
+model AssignmentException {
+  id            String                    @id @default(uuid()) @db.Uuid
+  applicationId String                    @db.Uuid
+  assignmentId  String?                   @db.Uuid
+  type          AssignmentExceptionType
+  stage         AssignmentStage
+  reason        String
+  status        AssignmentExceptionStatus @default(OPEN)
+  resolvedById  String?                   @db.Uuid
+  resolvedAt    DateTime?
+  createdAt     DateTime                  @default(now())
+  updatedAt     DateTime                  @updatedAt
+  application   Application               @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  assignment    OfficerAssignment?        @relation(fields: [assignmentId], references: [id], onDelete: SetNull)
+  resolvedBy    User?                     @relation("ExceptionResolvedBy", fields: [resolvedById], references: [id], onDelete: SetNull)
+
+  @@index([applicationId, status, createdAt])
+  @@index([type, status, createdAt])
+  @@index([assignmentId])
+}
+
+model Notification {
+  id            String              @id @default(uuid()) @db.Uuid
+  recipientId   String              @db.Uuid
+  applicationId String?             @db.Uuid
+  channel       NotificationChannel @default(IN_APP)
+  status        NotificationStatus  @default(QUEUED)
+  title         String
+  body          String
+  data          Json                @default("{}")
+  sentAt        DateTime?
+  readAt        DateTime?
+  createdAt     DateTime            @default(now())
+  recipient     User                @relation("NotificationRecipient", fields: [recipientId], references: [id], onDelete: Cascade)
+  application   Application?        @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+
+  @@index([recipientId, status, createdAt])
+  @@index([applicationId])
+}
+
+model AuditLog {
+  id            String       @id @default(uuid()) @db.Uuid
+  actorId       String?      @db.Uuid
+  applicationId String?      @db.Uuid
+  entityType    String
+  entityId      String
+  action        String
+  before        Json?
+  after         Json?
+  metadata      Json         @default("{}")
+  ipAddress     String?
+  createdAt     DateTime     @default(now())
+  actor         User?        @relation("AuditActor", fields: [actorId], references: [id], onDelete: SetNull)
+  application   Application? @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+
+  @@index([entityType, entityId, createdAt])
+  @@index([applicationId, createdAt])
+  @@index([actorId, createdAt])
+}
+
+model SelectionDecision {
+  id            String           @id @default(uuid()) @db.Uuid
+  applicationId String           @unique @db.Uuid
+  decidedById   String?          @db.Uuid
+  outcome       SelectionOutcome
+  meritRank     Int?
+  score         Decimal?         @db.Decimal(7, 2)
+  notes         String?
+  selectionData Json             @default("{}")
+  decidedAt     DateTime         @default(now())
+  application   Application      @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  decidedBy     User?            @relation("SelectionDecidedBy", fields: [decidedById], references: [id], onDelete: SetNull)
+
+  @@index([outcome, decidedAt])
+}
+
+model PaymentRecord {
+  id            String        @id @default(uuid()) @db.Uuid
+  applicationId String        @db.Uuid
+  installment   Int           @default(1)
+  amount        Decimal       @db.Decimal(14, 2)
+  currency      String        @default("INR")
+  status        PaymentStatus @default(INITIATED)
+  providerRef   String?       @unique
+  initiatedAt   DateTime      @default(now())
+  paidAt        DateTime?
+  failureReason String?
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+  application   Application   @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+
+  @@unique([applicationId, installment])
+  @@index([status, initiatedAt])
+}
+
+model RenewalProgressReport {
+  id            String               @id @default(uuid()) @db.Uuid
+  applicationId String               @db.Uuid
+  academicYear  String
+  reportData    Json                 @default("{}")
+  status        ProgressReportStatus @default(DRAFT)
+  submittedAt   DateTime?
+  reviewedById  String?              @db.Uuid
+  reviewedAt    DateTime?
+  reviewerNotes String?
+  createdAt     DateTime             @default(now())
+  updatedAt     DateTime             @updatedAt
+  application   Application          @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  reviewedBy    User?                @relation("ProgressReportReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+
+  @@unique([applicationId, academicYear])
+  @@index([status, submittedAt])
+}
+
+model GrievanceTicket {
+  id            String          @id @default(uuid()) @db.Uuid
+  applicationId String          @db.Uuid
+  assignedToId  String?         @db.Uuid
+  subject       String
+  description   String
+  status        GrievanceStatus @default(OPEN)
+  priority      Int             @default(3)
+  response      String?
+  respondedAt   DateTime?
+  resolvedAt    DateTime?
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
+  application   Application     @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  assignedTo    User?           @relation("GrievanceAssignee", fields: [assignedToId], references: [id], onDelete: SetNull)
+
+  @@index([status, priority, createdAt])
+  @@index([assignedToId, status])
+}

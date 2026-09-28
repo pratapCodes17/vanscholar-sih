@@ -1,0 +1,5 @@
+import { NextResponse } from "next/server";
+import { getCurrentSession } from "@/lib/auth/session";
+import { updateGrievance } from "@/lib/lifecycle/service";
+import { grievanceActionSchema } from "@/lib/lifecycle/schemas";
+export async function PATCH(request: Request, { params }: { params: Promise<{ id: string }> }) { const session = await getCurrentSession(); if (!session) return NextResponse.json({ error: "Authentication is required." }, { status: 401 }); const parsed = grievanceActionSchema.safeParse(await request.json().catch(() => null)); if (!parsed.success) return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Check the grievance update." }, { status: 400 }); const { id } = await params; try { const ticket = await updateGrievance({ actor: session, ticketId: id, ...parsed.data }); return NextResponse.json({ ticket, message: "Grievance update saved and the student was notified." }); } catch (error) { return NextResponse.json({ error: error instanceof Error ? error.message : "Grievance could not be updated." }, { status: 400 }); } }

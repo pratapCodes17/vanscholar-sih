@@ -1,0 +1,7 @@
+import { NextResponse } from "next/server";
+import { getStudentApiSession } from "@/lib/student/access";
+import { submitProgressReport } from "@/lib/lifecycle/service";
+import { progressSubmitSchema } from "@/lib/lifecycle/schemas";
+import { prisma } from "@/lib/db";
+export async function GET() { const session = await getStudentApiSession(); if (!session) return NextResponse.json({ error: "Sign in as a student to view progress reports." }, { status: 401 }); const reports = await prisma.renewalProgressReport.findMany({ where: { application: { student: { userId: session.id } } }, include: { application: { select: { applicationNumber: true, scheme: { select: { shortTitle: true, title: true } } } } }, orderBy: { updatedAt: "desc" } }); return NextResponse.json({ reports }); }
+export async function POST(request: Request) { const session = await getStudentApiSession(); if (!session) return NextResponse.json({ error: "Sign in as a student to submit a progress report." }, { status: 401 }); const parsed = progressSubmitSchema.safeParse(await request.json().catch(() => null)); if (!parsed.success) return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Check the progress report." }, { status: 400 }); try { const report = await submitProgressReport({ actor: session, ...parsed.data }); return NextResponse.json({ report, message: "Progress report submitted for officer review." }, { status: 201 }); } catch (error) { return NextResponse.json({ error: error instanceof Error ? error.message : "Report could not be submitted." }, { status: 400 }); } }

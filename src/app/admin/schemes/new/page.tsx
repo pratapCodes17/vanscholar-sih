@@ -1,0 +1,4 @@
+import Link from "next/link";
+import { PolicyEditor } from "@/components/admin/policy-editor";
+import { requirePolicyAdminPage } from "@/lib/policy/page";
+export default async function NewSchemePage() { await requirePolicyAdminPage("/admin/schemes/new"); return <section className="mx-auto max-w-5xl px-4 py-8 sm:px-8"><Link href="/admin/schemes" className="text-sm font-bold text-emerald-800">← Back to schemes</Link><p className="mt-5 font-bold tracking-widest text-emerald-700">NEW OFFICIAL SCHEME</p><h1 className="mt-2 text-3xl font-black text-emerald-950">Create scheme and its first Draft</h1><p className="mt-2 max-w-3xl text-stone-600">Nothing here becomes public until the independent review, authorisation, and publication actions are completed.</p><div className="mt-7"><PolicyEditor /></div></section>; }

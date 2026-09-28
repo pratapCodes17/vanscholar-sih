@@ -1,0 +1,5 @@
+import { NextResponse } from "next/server";
+import { getCurrentSession } from "@/lib/auth/session";
+import { reviewProgressReport } from "@/lib/lifecycle/service";
+import { progressReviewSchema } from "@/lib/lifecycle/schemas";
+export async function PATCH(request: Request, { params }: { params: Promise<{ id: string }> }) { const session = await getCurrentSession(); if (!session) return NextResponse.json({ error: "Authentication is required." }, { status: 401 }); const parsed = progressReviewSchema.safeParse(await request.json().catch(() => null)); if (!parsed.success) return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Check the review." }, { status: 400 }); try { const { id } = await params; const report = await reviewProgressReport({ actor: session, reportId: id, ...parsed.data }); return NextResponse.json({ report, message: "Progress report review recorded and the student was notified." }); } catch (error) { return NextResponse.json({ error: error instanceof Error ? error.message : "Report could not be reviewed." }, { status: 400 }); } }

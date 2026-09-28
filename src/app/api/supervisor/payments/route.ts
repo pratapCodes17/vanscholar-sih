@@ -1,0 +1,5 @@
+import { NextResponse } from "next/server";
+import { getCurrentSession } from "@/lib/auth/session";
+import { createDemoPayment } from "@/lib/lifecycle/service";
+import { paymentCreateSchema } from "@/lib/lifecycle/schemas";
+export async function POST(request: Request) { const session = await getCurrentSession(); if (!session) return NextResponse.json({ error: "Authentication is required." }, { status: 401 }); const parsed = paymentCreateSchema.safeParse(await request.json().catch(() => null)); if (!parsed.success) return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Check the payment details." }, { status: 400 }); try { const payment = await createDemoPayment({ actor: session, ...parsed.data }); return NextResponse.json({ payment, message: "Local/demo payment record initiated. No live DBT transfer was made." }, { status: 201 }); } catch (error) { return NextResponse.json({ error: error instanceof Error ? error.message : "Payment record could not be created." }, { status: 400 }); } }

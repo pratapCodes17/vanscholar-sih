@@ -1,0 +1,21 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: vanscholar-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: vanscholar
+      POSTGRES_USER: vanscholar
+      POSTGRES_PASSWORD: vanscholar
+    ports:
+      - "5433:5432"
+    volumes:
+      - vanscholar_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U vanscholar -d vanscholar"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  vanscholar_postgres_data:

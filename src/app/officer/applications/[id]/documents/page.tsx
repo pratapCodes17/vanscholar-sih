@@ -1,0 +1,21 @@
+import Link from "next/link";
+import { Role } from "@prisma/client";
+import { notFound, redirect } from "next/navigation";
+import { OfficerDocumentComparison } from "@/components/officer/document-comparison";
+import { getCurrentSession } from "@/lib/auth/session";
+import { canAccessApplication } from "@/lib/auth/permissions";
+import { prisma } from "@/lib/db";
+
+export default async function OfficerDocumentComparisonPage({ params }: { params: Promise<{ id: string }> }) {
+  const session = await getCurrentSession();
+  if (!session) redirect("/login?returnTo=%2Fofficer");
+  if (session.role !== Role.VERIFICATION_OFFICER) redirect("/forbidden");
+  const { id } = await params;
+  const access = await canAccessApplication(session, id);
+  if (!access.application) notFound();
+  if (!access.allowed) redirect("/forbidden");
+  const application = await prisma.application.findUnique({ where: { id }, include: { student: { include: { user: { select: { firstName: true, lastName: true } } } }, scheme: { select: { title: true } }, institution: { select: { name: true } }, uploadedDocuments: { where: { archivedAt: null }, include: { requiredDocument: true, verificationResults: { orderBy: { createdAt: "desc" }, take: 1 } } }, documentReviewFlags: { include: { uploadedDocument: { select: { originalFileName: true } } }, orderBy: [{ status: "asc" }, { createdAt: "desc" }] } } });
+  if (!application) notFound();
+  const formData = typeof application.formData === "object" && application.formData && !Array.isArray(application.formData) ? application.formData as Record<string, unknown> : {};
+  return <section className="mx-auto max-w-6xl px-4 py-8 sm:px-8"><Link href="/dashboard/officer" className="font-bold text-emerald-800 hover:underline">← Verification officer dashboard</Link><p className="mt-6 font-bold tracking-widest text-emerald-700">DOCUMENT COMPARISON</p><h1 className="mt-2 text-3xl font-black text-emerald-950">{application.scheme.title}</h1><p className="mt-2 text-stone-600">{application.applicationNumber} · {application.student.user.firstName} {application.student.user.lastName}</p><div className="mt-7 grid gap-5 lg:grid-cols-2"><article className="rounded-2xl border border-stone-200 bg-white p-5"><h2 className="text-xl font-black text-emerald-950">Application values</h2><dl className="mt-4 grid gap-3 text-sm sm:grid-cols-2"><div><dt className="font-semibold text-stone-500">Student name</dt><dd>{application.student.user.firstName} {application.student.user.lastName}</dd></div><div><dt className="font-semibold text-stone-500">Date of birth</dt><dd>{application.student.dateOfBirth?.toISOString().slice(0, 10) ?? "Not provided"}</dd></div><div><dt className="font-semibold text-stone-500">Institution</dt><dd>{application.institution?.name ?? String(formData.institutionName ?? "Not provided")}</dd></div><div><dt className="font-semibold text-stone-500">Annual income</dt><dd>{application.student.annualFamilyIncome?.toString() ?? "Not provided"}</dd></div><div><dt className="font-semibold text-stone-500">Certificate number</dt><dd>{application.student.stCertificateNumber ?? "Not provided"}</dd></div><div><dt className="font-semibold text-stone-500">Programme</dt><dd>{String(formData.programme ?? "Not provided")}</dd></div></dl></article><article className="rounded-2xl border border-stone-200 bg-white p-5"><h2 className="text-xl font-black text-emerald-950">Uploaded document extraction</h2><ul className="mt-4 space-y-3">{application.uploadedDocuments.map((document) => <li key={document.id} className="rounded-xl bg-stone-50 p-3"><p className="font-bold text-emerald-950">{document.requiredDocument?.name ?? document.documentType}</p><p className="mt-1 text-sm text-stone-600">{document.originalFileName}</p><p className="mt-2 text-xs text-stone-500">{document.verificationResults[0] ? JSON.stringify(document.verificationResults[0].extractedData) : "Not analysed yet"}</p></li>)}</ul></article></div><OfficerDocumentComparison applicationId={application.id} providerLabel="Local/demo OCR adapter — simulated extraction only" flags={application.documentReviewFlags.map((flag) => ({ id: flag.id, code: flag.code, field: flag.field, severity: flag.severity, message: flag.message, evidence: flag.evidence, status: flag.status, uploadedDocument: flag.uploadedDocument }))} /></section>;
+}

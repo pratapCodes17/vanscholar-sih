@@ -1,0 +1,5 @@
+import { NextResponse } from "next/server";
+import { getCurrentSession } from "@/lib/auth/session";
+import { updateDemoPayment } from "@/lib/lifecycle/service";
+import { paymentUpdateSchema } from "@/lib/lifecycle/schemas";
+export async function PATCH(request: Request, { params }: { params: Promise<{ id: string }> }) { const session = await getCurrentSession(); if (!session) return NextResponse.json({ error: "Authentication is required." }, { status: 401 }); const parsed = paymentUpdateSchema.safeParse(await request.json().catch(() => null)); if (!parsed.success) return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Check the payment update." }, { status: 400 }); try { const { id } = await params; const payment = await updateDemoPayment({ actor: session, paymentId: id, ...parsed.data }); return NextResponse.json({ payment, message: "Local/demo payment status updated. No live transfer was confirmed." }); } catch (error) { return NextResponse.json({ error: error instanceof Error ? error.message : "Payment could not be updated." }, { status: 400 }); } }
