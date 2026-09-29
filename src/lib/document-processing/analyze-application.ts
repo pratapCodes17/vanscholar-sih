@@ -1,4 +1,4 @@
-import { DocumentFlagStatus, Prisma, VerificationOutcome } from "@/generated/prisma/client";
+import { DocumentFlagStatus, Prisma, VerificationOutcome } from "@prisma/client";
 import { prisma } from "../db";
 import { sha256Hex } from "../documents/private-storage";
 import { getOcrProvider } from "./adapters/registry";
