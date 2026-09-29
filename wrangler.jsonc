@@ -8,14 +8,8 @@
     "directory": ".open-next/assets",
     "binding": "ASSETS"
   },
-  "r2_buckets": [
-    {
-      "binding": "DOCUMENTS_BUCKET",
-      "bucket_name": "vanscholar-private-documents"
-    }
-  ],
   "vars": {
-    "VANSCHOLAR_STORAGE_BACKEND": "r2"
+    "VANSCHOLAR_STORAGE_BACKEND": "database"
   },
   "observability": {
     "enabled": true
