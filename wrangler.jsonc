@@ -10,7 +10,7 @@
   },
   "vars": {
     "VANSCHOLAR_STORAGE_BACKEND": "database",
-    "VANSCHOLAR_DATABASE_ADAPTER": "neon"
+    "VANSCHOLAR_DATABASE_ADAPTER": "pg"
   },
   "observability": {
     "enabled": true
