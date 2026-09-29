@@ -49,7 +49,10 @@ jobs:
           VANSCHOLAR_ALLOW_DEMO_SEED: "true"
         run: npm run db:seed
       - name: Build the Cloudflare Worker
-        run: npx opennextjs-cloudflare build
+        run: |
+          npx opennextjs-cloudflare build
+          mkdir -p .open-next/node_modules/.prisma/client
+          cp node_modules/.prisma/client/query_compiler_bg.wasm .open-next/node_modules/.prisma/client/query_compiler_bg.wasm
       - name: Sync Worker runtime secrets
         run: |
           printf '%s' "$AUTH_SECRET" | npx wrangler secret put AUTH_SECRET
