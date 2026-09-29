@@ -8,6 +8,8 @@
     "directory": ".open-next/assets",
     "binding": "ASSETS"
   },
+  "base_dir": ".",
+  "find_additional_modules": true,
   "rules": [
     {
       "type": "CompiledWasm",
