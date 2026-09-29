@@ -721,3 +721,12 @@ model GrievanceTicket {
   @@index([status, priority, createdAt])
   @@index([assignedToId, status])
 }
+
+
+model PrivateDocumentBlob {
+  storageKey  String   @id
+  data        Bytes
+  contentType String
+  createdAt   DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
