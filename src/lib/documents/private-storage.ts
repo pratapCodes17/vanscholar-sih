@@ -1,4 +1,5 @@
 import { getCloudflareContext } from "@opennextjs/cloudflare";
+import { prisma } from "@/lib/db";
 
 type PrivateObject = { text(): Promise<string> };
 type PrivateDocumentBucket = {
@@ -21,6 +22,10 @@ async function r2Bucket() {
   return bucket;
 }
 
+function usesDatabaseBlobStore() {
+  return process.env.VANSCHOLAR_STORAGE_BACKEND === "database";
+}
+
 async function localPath(storageKey: string) {
   const [{ join }, { resolve }] = await Promise.all([import("node:path"), import("node:path")]);
   const root = resolve(process.cwd(), "uploads");
@@ -36,6 +41,10 @@ export async function storePrivateDocument(storageKey: string, bytes: Uint8Array
     await bucket.put(storageKey, bytes, { httpMetadata: { contentType } });
     return;
   }
+  if (usesDatabaseBlobStore()) {
+    await prisma.privateDocumentBlob.create({ data: { storageKey, data: Uint8Array.from(bytes), contentType } });
+    return;
+  }
   const [{ mkdir, writeFile }, { dirname }] = await Promise.all([import("node:fs/promises"), import("node:path")]);
   const destination = await localPath(storageKey);
   await mkdir(dirname(destination), { recursive: true });
@@ -46,6 +55,10 @@ export async function readPrivateDocumentText(storageKey: string) {
   assertSafeStorageKey(storageKey);
   const bucket = await r2Bucket();
   if (bucket) return (await bucket.get(storageKey))?.text() ?? "";
+  if (usesDatabaseBlobStore()) {
+    const document = await prisma.privateDocumentBlob.findUnique({ where: { storageKey }, select: { data: true } });
+    return document ? new TextDecoder().decode(document.data) : "";
+  }
   try {
     const { readFile } = await import("node:fs/promises");
     return new TextDecoder().decode(await readFile(await localPath(storageKey)));
@@ -59,6 +72,10 @@ export async function deletePrivateDocument(storageKey: string) {
   const bucket = await r2Bucket();
   if (bucket) {
     await bucket.delete(storageKey);
+    return;
+  }
+  if (usesDatabaseBlobStore()) {
+    await prisma.privateDocumentBlob.deleteMany({ where: { storageKey } });
     return;
   }
   const { unlink } = await import("node:fs/promises");
