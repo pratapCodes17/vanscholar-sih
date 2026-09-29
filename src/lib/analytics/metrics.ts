@@ -1,4 +1,4 @@
-import { AssignmentStatus, Prisma } from "@prisma/client";
+import { AssignmentStatus, Prisma } from "@/generated/prisma/client";
 import { prisma } from "../db";
 
 export type AnalyticsFilters = { scheme?: string; state?: string; district?: string; status?: string; from?: string; to?: string };
