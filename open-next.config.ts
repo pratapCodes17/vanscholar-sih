@@ -1,3 +1,5 @@
-// The Cloudflare adapter requires this configuration entry point. The default
-// configuration keeps the existing App Router behaviour unchanged.
-export default {};
+import { defineCloudflareConfig } from "@opennextjs/cloudflare";
+
+// Keep Cloudflare's production adapter explicit. Local Next.js development
+// continues to use the standard App Router runtime.
+export default defineCloudflareConfig();
