@@ -13,7 +13,7 @@
   "rules": [
     {
       "type": "CompiledWasm",
-      "globs": ["node_modules/.prisma/client/**/*.wasm"]
+      "globs": ["node_modules/.prisma/client/**/*.wasm", "src/generated/prisma/internal/**/*.wasm"]
     }
   ],
   "vars": {
