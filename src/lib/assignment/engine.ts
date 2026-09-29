@@ -6,7 +6,7 @@ import {
   AssignmentStatus,
   Prisma,
   Role,
-} from "@/generated/prisma/client";
+} from "@prisma/client";
 import { prisma } from "../db";
 
 export type AssignmentCandidate = {
