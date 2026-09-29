@@ -8,9 +8,15 @@
     "directory": ".open-next/assets",
     "binding": "ASSETS"
   },
+  "rules": [
+    {
+      "type": "CompiledWasm",
+      "globs": ["node_modules/.prisma/client/**/*.wasm"]
+    }
+  ],
   "vars": {
     "VANSCHOLAR_STORAGE_BACKEND": "database",
-    "VANSCHOLAR_DATABASE_ADAPTER": "pg"
+    "VANSCHOLAR_DATABASE_ADAPTER": "neon"
   },
   "observability": {
     "enabled": true
