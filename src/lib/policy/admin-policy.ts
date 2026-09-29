@@ -1,4 +1,4 @@
-import { AssignmentStage, PolicyApprovalAction, Prisma, Role, RuleOperator, SchemeVersionStatus } from "@/generated/prisma/client";
+import { AssignmentStage, PolicyApprovalAction, Prisma, Role, RuleOperator, SchemeVersionStatus } from "@prisma/client";
 import { prisma } from "../db";
 
 export type PolicyRuleInput = {

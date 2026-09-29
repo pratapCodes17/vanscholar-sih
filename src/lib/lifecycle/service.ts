@@ -1,4 +1,4 @@
-import { ApplicationStatus, AssignmentStage, PaymentStatus, Prisma, ProgressReportStatus, Role, SelectionOutcome } from "@/generated/prisma/client";
+import { ApplicationStatus, AssignmentStage, PaymentStatus, Prisma, ProgressReportStatus, Role, SelectionOutcome } from "@prisma/client";
 import { localDemoPaymentProvider } from "../payments/adapters/local-demo-payment";
 import { prisma } from "../db";
 
