@@ -20,7 +20,12 @@ import { hash } from "bcryptjs";
 
 const connectionString = process.env.DATABASE_URL;
 if (!connectionString) throw new Error("DATABASE_URL must be configured before running the seed.");
-const prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString }) });
+const prisma = new PrismaClient({
+  adapter: new PrismaPg({ connectionString }),
+  // Neon can take longer than Prisma's default transaction window on a cold
+  // serverless connection. The demo reset and seed are intentionally atomic.
+  transactionOptions: { maxWait: 10_000, timeout: 60_000 },
+});
 
 async function resetDevelopmentData() {
   if (process.env.NODE_ENV === "production" && process.env.VANSCHOLAR_ALLOW_DEMO_SEED !== "true") {

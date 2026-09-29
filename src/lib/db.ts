@@ -1,5 +1,5 @@
-import { PrismaClient } from "@/generated/prisma/client";
-import { PrismaNeon, PrismaNeonHTTP } from "@prisma/adapter-neon";
+import { PrismaClient } from "@prisma/client";
+import { PrismaNeon } from "@prisma/adapter-neon";
 import { PrismaPg } from "@prisma/adapter-pg";
 
 const globalForPrisma = globalThis as unknown as { prisma?: PrismaClient };
@@ -12,12 +12,10 @@ export function createPrismaClient() {
 
   const adapterName = process.env.VANSCHOLAR_DATABASE_ADAPTER;
 
-  // Cloudflare Workers use Neon's HTTP transport; local Docker uses pg.
-  if (adapterName === "neon") {
+  // Vercel uses Node.js. Neon connections use the serverless adapter while
+  // Docker/Postgres development uses the regular pg adapter.
+  if (adapterName === "neon" || connectionString.includes(".neon.tech")) {
     return new PrismaClient({ adapter: new PrismaNeon({ connectionString }) });
-  }
-  if (adapterName === "pg") {
-    return new PrismaClient({ adapter: new PrismaNeonHTTP(connectionString, {}) });
   }
 
   return new PrismaClient({ adapter: new PrismaPg({ connectionString }) });
