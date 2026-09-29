@@ -5,6 +5,10 @@ import { checkRateLimit, requestFingerprint } from "@/lib/security/rate-limit";
 
 type AppRole = "STUDENT" | "VERIFICATION_OFFICER" | "SUPERVISOR" | "MINISTRY_POLICY_ADMIN";
 
+const contentSecurityPolicy = process.env.NODE_ENV === "development"
+  ? "default-src 'self'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; connect-src 'self' ws: wss:"
+  : "default-src 'self'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'self'";
+
 const allRoles: AppRole[] = ["STUDENT", "VERIFICATION_OFFICER", "SUPERVISOR", "MINISTRY_POLICY_ADMIN"];
 const protectedRoutes: Array<{ prefix: string; roles: AppRole[] }> = [
   { prefix: "/student", roles: ["STUDENT"] },
@@ -64,7 +68,7 @@ export async function middleware(request: NextRequest) {
 }
 
 function secureResponse(response: NextResponse) {
-  response.headers.set("Content-Security-Policy", "default-src 'self'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'self'");
+  response.headers.set("Content-Security-Policy", contentSecurityPolicy);
   response.headers.set("X-Content-Type-Options", "nosniff");
   response.headers.set("X-Frame-Options", "DENY");
   response.headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
