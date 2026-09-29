@@ -50,7 +50,8 @@ export async function POST(request: Request) {
     });
     return response;
   } catch (error) {
-    console.error("Authentication database request failed", error);
+    const message = error instanceof Error ? error.message : String(error);
+    console.error("Authentication database request failed:", message);
     return NextResponse.json(
       { error: "The sign-in service is temporarily unavailable. Please try again shortly." },
       { status: 503 },
