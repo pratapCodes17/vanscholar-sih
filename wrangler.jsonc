@@ -9,7 +9,8 @@
     "binding": "ASSETS"
   },
   "vars": {
-    "VANSCHOLAR_STORAGE_BACKEND": "database"
+    "VANSCHOLAR_STORAGE_BACKEND": "database",
+    "VANSCHOLAR_DATABASE_ADAPTER": "neon"
   },
   "observability": {
     "enabled": true
