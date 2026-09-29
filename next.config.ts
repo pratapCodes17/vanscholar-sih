@@ -4,8 +4,25 @@ const nextConfig: NextConfig = {
   reactStrictMode: true,
   outputFileTracingRoot: process.cwd(),
   allowedDevOrigins: ["127.0.0.1"],
-  webpack: (config) => {
-    config.experiments = { ...config.experiments, asyncWebAssembly: true };
+  webpack: (config, { isServer }) => {
+    if (isServer) {
+      const existingExternals = Array.isArray(config.externals)
+        ? config.externals
+        : config.externals
+          ? [config.externals]
+          : [];
+
+      config.externals = [
+        ...existingExternals,
+        ({ request }: { request?: string }, callback: (error?: Error | null, result?: string) => void) => {
+          if (request && /\.wasm(?:\?.*)?$/.test(request)) {
+            callback(null, `commonjs ${request}`);
+            return;
+          }
+          callback();
+        },
+      ];
+    }
     return config;
   },
   async headers() {
