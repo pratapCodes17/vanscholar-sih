@@ -50,5 +50,10 @@ jobs:
         run: npm run db:seed
       - name: Build the Cloudflare Worker
         run: npx opennextjs-cloudflare build
+      - name: Sync Worker runtime secrets
+        run: |
+          printf '%s' "$AUTH_SECRET" | npx wrangler secret put AUTH_SECRET
+          printf '%s' "$DATABASE_URL" | npx wrangler secret put DATABASE_URL
+          printf '%s' "$NEXT_PUBLIC_APP_URL" | npx wrangler secret put NEXT_PUBLIC_APP_URL
       - name: Deploy to Cloudflare Workers
         run: npx wrangler deploy
